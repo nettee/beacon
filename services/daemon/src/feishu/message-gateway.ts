@@ -8,4 +8,9 @@ export type FeishuMessageGateway = MessageGateway<
 > & {
   /** List messages in a Feishu topic/thread (oldest first). */
   listThreadMessages(threadId: string): Promise<FetchedMessage[]>;
+  /**
+   * This bot's open_id from Feishu `GET /open-apis/bot/v3/info`.
+   * Used to gate group inbound to @self only.
+   */
+  resolveBotOpenId(): Promise<string>;
 };

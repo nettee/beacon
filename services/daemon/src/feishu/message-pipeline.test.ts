@@ -45,6 +45,10 @@ class TestGateway implements FeishuMessageGateway {
     throw new Error("No thread messages expected");
   }
 
+  async resolveBotOpenId(): Promise<string> {
+    return "ou_bot";
+  }
+
   async deliver(): Promise<Record<string, never>> {
     throw new Error("Delivery is not exercised by this test");
   }

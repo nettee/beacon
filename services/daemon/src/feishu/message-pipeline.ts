@@ -23,6 +23,7 @@ export function createFeishuMessagePipeline(
     listThreadMessages: (threadId) =>
       options.gateway.listThreadMessages(threadId),
     acknowledge: (messageId) => options.gateway.acknowledge(messageId),
+    resolveSelfBotOpenId: () => options.gateway.resolveBotOpenId(),
     onFatal: options.onFatal,
   });
 
