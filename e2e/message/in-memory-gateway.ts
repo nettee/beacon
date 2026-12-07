@@ -54,6 +54,9 @@ export function createInMemoryFeishuGateway(): {
         `Message E2E unexpectedly listed thread messages for ${threadId}`,
       );
     },
+    async resolveBotOpenId() {
+      return "ou_message_e2e_bot";
+    },
     async deliver(target: DeliveryTarget, outcome: DeliveryContent) {
       if (target.kind !== "reply") {
         throw new Error(

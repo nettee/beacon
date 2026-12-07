@@ -26,6 +26,15 @@ type MessageSendResult = ApiResult & {
   data?: { message_id?: string | undefined } | undefined;
 };
 
+type BotInfoResult = ApiResult & {
+  bot?:
+    | {
+        open_id?: string | undefined;
+        app_name?: string | undefined;
+      }
+    | undefined;
+};
+
 /** Prefer Feishu's outbound `message_id` so quote-replies can resume that Run's Pi session. */
 export function providerRequestIdFromMessageSend(result: MessageSendResult): {
   providerRequestId?: string | undefined;
@@ -92,6 +101,7 @@ export function encodeFeishuFinalOutcome(outcome: DeliveryContent): {
 
 export class FeishuGateway implements FeishuMessageGateway {
   private readonly client: Lark.Client;
+  private cachedBotOpenId: string | undefined;
 
   constructor(private readonly credentials: FeishuCredentials) {
     this.client = new Lark.Client(credentials);
@@ -108,6 +118,27 @@ export class FeishuGateway implements FeishuMessageGateway {
     if (!result.tenant_access_token) {
       throw new Error("Feishu readiness returned no tenant_access_token");
     }
+    // Warm the bot open_id cache so group @self gating is ready before WS traffic.
+    await this.resolveBotOpenId();
+  }
+
+  /**
+   * Resolve and cache this app's bot open_id via Feishu `bot/v3/info`.
+   * Mentions of other bots must not match this value.
+   */
+  async resolveBotOpenId(): Promise<string> {
+    if (this.cachedBotOpenId) return this.cachedBotOpenId;
+    const result = (await this.client.request({
+      url: "/open-apis/bot/v3/info",
+      method: "GET",
+    })) as BotInfoResult;
+    assertSucceeded("resolve bot open_id", result);
+    const openId = result.bot?.open_id?.trim();
+    if (!openId) {
+      throw new Error("Feishu bot/v3/info returned no bot.open_id");
+    }
+    this.cachedBotOpenId = openId;
+    return openId;
   }
 
   async run(

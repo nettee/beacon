@@ -36,6 +36,8 @@ export type FeishuIntakeOptions = {
   fetchMessage(messageId: string): Promise<FetchedMessage>;
   listThreadMessages(threadId: string): Promise<FetchedMessage[]>;
   acknowledge(messageId: string): Promise<Acknowledgement>;
+  /** This bot's open_id (Feishu bot/v3/info); required to accept group @. */
+  resolveSelfBotOpenId(): Promise<string>;
   onFatal(error: Error): void;
 };
 
@@ -54,17 +56,30 @@ export class FeishuIntake {
       return "ignored";
     }
 
-    // Temporary hard cut: group @All (without a direct bot @) never claims or runs.
+    // Group: only @this-bot (open_id from bot/v3/info) claims + runs.
+    // DM always processes; pure @All / @other-bot are ignored.
+    let selfBotOpenId: string | undefined;
+    if (event.message.chat_type === "group") {
+      try {
+        selfBotOpenId = await this.options.resolveSelfBotOpenId();
+      } catch (error) {
+        console.error(
+          `[beacon] ignored group event; failed to resolve self bot open_id message_id=${event.message.message_id}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        return "ignored";
+      }
+    }
     if (
       !shouldProcessFeishuInbound({
         chatType: event.message.chat_type,
         mentions: event.message.mentions,
         messageType: event.message.message_type,
         content: event.message.content,
+        selfBotOpenId,
       })
     ) {
       console.log(
-        `[beacon] ignored group event without direct bot mention message_id=${event.message.message_id}`,
+        `[beacon] ignored group event without self bot mention message_id=${event.message.message_id}`,
       );
       return "ignored";
     }
